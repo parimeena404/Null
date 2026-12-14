@@ -1,0 +1,9 @@
+[project]
+name = "project-null-backend"
+version = "0.1.0"
+description = "Local-first scientific exploration engine for PROJECT NULL"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

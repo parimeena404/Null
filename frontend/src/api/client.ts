@@ -1,0 +1,132 @@
+const API_BASE = '/api/v1';
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...init?.headers,
+    },
+    ...init,
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(text || `Request failed (${res.status})`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  getHealth: () => request<{ status: string; counts: Record<string, number>; migrations: Array<{ version: string }> }>('/system/health'),
+  getHardware: () => request<import('../types/null').HardwareProfile>('/system/hardware'),
+  getSettings: () => request<Record<string, unknown>>('/system/settings'),
+  updateSetting: (key: string, value: unknown) =>
+    request(`/system/settings/${key}`, { method: 'PUT', body: JSON.stringify({ value }) }),
+  checkIntegrity: () => request<{ healthy: boolean; sqlite_integrity: string[]; db_size_bytes: number; checked_at: string }>('/system/integrity'),
+  listBackups: () => request<Array<{ backup_file: string; size_bytes: number; modified_at: string }>>('/system/backups'),
+  createBackup: (label = 'manual') => request<{ backup_file: string; size_bytes: number }>(`/system/backups?label=${encodeURIComponent(label)}`, { method: 'POST' }),
+  restoreBackup: (file: string) => request<{ restored_from: string }>(`/system/restore/${encodeURIComponent(file)}`, { method: 'POST' }),
+  exportArchive: () => request<Record<string, unknown>>('/system/export'),
+  importArchive: (payload: Record<string, unknown>, replace = false) =>
+    request(`/system/import?replace_existing=${replace}`, { method: 'POST', body: JSON.stringify(payload) }),
+
+  getDiscoveryOverview: () =>
+    request<{
+      investigations: import('../types/null').Investigation[];
+      observations: import('../types/null').Observation[];
+      discoveries: import('../types/null').Discovery[];
+      hypotheses: import('../types/null').Hypothesis[];
+      experiments: import('../types/null').Experiment[];
+      collections: Array<{ id: string; title: string; description: string; color_token: string; items: Array<{ item_id: string }> }>;
+      world_events: import('../types/null').WorldEvent[];
+    }>('/discovery/overview'),
+
+  listObservations: (investigationId?: string) =>
+    request<import('../types/null').Observation[]>(
+      `/observations${investigationId ? `?investigation_id=${encodeURIComponent(investigationId)}` : ''}`
+    ),
+  createObservation: (body: Record<string, unknown>) =>
+    request<import('../types/null').Observation>('/observations', { method: 'POST', body: JSON.stringify(body) }),
+  uploadObservation: (form: FormData) =>
+    request<import('../types/null').Observation>('/observations/upload', { method: 'POST', body: form }),
+  updateObservation: (id: string, body: Record<string, unknown>) =>
+    request<import('../types/null').Observation>(`/observations/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  createAnnotation: (body: { target_type: string; target_id: string; content: string; epistemic_tag?: string }) =>
+    request('/annotations', { method: 'POST', body: JSON.stringify(body) }),
+
+  listSyntheticCatalog: () => request<Array<{ id: string; doc: string }>>('/datasets/synthetic/catalog'),
+  generateSynthetic: (generator_id: string, investigation_id?: string | null) =>
+    request<{ observation_id: string; title: string }>('/datasets/synthetic/generate', {
+      method: 'POST',
+      body: JSON.stringify({ generator_id, investigation_id }),
+    }),
+
+  inspectStructure: (observationId: string, save = false) =>
+    request<Record<string, unknown>>(`/structure/${observationId}?save_representation=${save}`),
+
+  listOperations: () => request<Array<{ id: string; label: string; targets: string[]; params: string[] }>>('/universes/operations'),
+  getObservationUniverses: (observationId: string) =>
+    request<{ observation: { id: string; title: string; data_type: string; raw_payload: Record<string, unknown> }; universes: import('../types/null').TransformationUniverse[] }>(
+      `/universes/observation/${observationId}`
+    ),
+  createUniverse: (body: {
+    observation_id: string;
+    parent_transformation_id?: string | null;
+    universe_name: string;
+    operation: string;
+    params?: Record<string, unknown>;
+    seed?: number | null;
+  }) => request<import('../types/null').TransformationUniverse>('/universes', { method: 'POST', body: JSON.stringify(body) }),
+  inspectUniverse: (txId: string) => request<{ transformation: import('../types/null').TransformationUniverse; analysis: Record<string, unknown> }>(`/universes/${txId}/inspect`),
+
+  listHypotheses: (investigationId?: string) =>
+    request<import('../types/null').Hypothesis[]>(
+      `/hypotheses${investigationId ? `?investigation_id=${encodeURIComponent(investigationId)}` : ''}`
+    ),
+  createHypothesis: (body: Record<string, unknown>) =>
+    request<import('../types/null').Hypothesis>('/hypotheses', { method: 'POST', body: JSON.stringify(body) }),
+  listExperimentMethods: () =>
+    request<Array<{ id: string; label: string; description: string; default_params: Record<string, unknown> }>>('/experiments/methods'),
+  listExperiments: (investigationId?: string) =>
+    request<import('../types/null').Experiment[]>(
+      `/experiments${investigationId ? `?investigation_id=${encodeURIComponent(investigationId)}` : ''}`
+    ),
+  runExperiment: (body: Record<string, unknown>) =>
+    request<import('../types/null').Experiment>('/experiments/run', { method: 'POST', body: JSON.stringify(body) }),
+  createDiscovery: (body: Record<string, unknown>) =>
+    request<import('../types/null').Discovery>('/discoveries', { method: 'POST', body: JSON.stringify(body) }),
+
+  searchVault: (q: string, entityType = 'all') =>
+    request<{ query: string; results: Record<string, Array<Record<string, unknown>>> }>(
+      `/vault/search?q=${encodeURIComponent(q)}&entity_type=${encodeURIComponent(entityType)}`
+    ),
+  replayExperiment: (id: string) =>
+    request<{ exact_reproduction: boolean; original_outcome: string; replayed_outcome: string; original_metrics: Record<string, unknown>; replayed_metrics: Record<string, unknown> }>(
+      `/vault/experiments/${id}/replay`,
+      { method: 'POST' }
+    ),
+
+  getObserverState: () =>
+    request<{
+      permissions: import('../types/null').ObserverPermission[];
+      sessions: Array<{ id: string; title: string; provider: string; messages: Array<{ role: string; content: string; timestamp: string }>; recommendations: Array<Record<string, string>> }>;
+      audit_log: Array<{ id: string; command: string; permission_key: string; allowed: boolean; created_at: string }>;
+    }>('/observer/state'),
+  toggleObserverPermission: (key: string, enabled: boolean) =>
+    request(`/observer/permissions/${key}`, { method: 'PUT', body: JSON.stringify({ enabled }) }),
+  sendObserverCommand: (body: { command: string; observation_id?: string | null; investigation_id?: string | null }) =>
+    request<{ allowed: boolean; reply: string; recommendations: Array<Record<string, string>>; messages: Array<{ role: string; content: string; timestamp: string }> }>(
+      '/observer/command',
+      { method: 'POST', body: JSON.stringify(body) }
+    ),
+
+  getWorldGraph: (entityType = 'all') =>
+    request<{
+      world_events: import('../types/null').WorldEvent[];
+      observations: Array<{ id: string; title: string; data_type: string; epistemic_stage: string; origin_class: string }>;
+      relationships: import('../types/null').RelationshipEdge[];
+    }>(`/world-graph?entity_type=${encodeURIComponent(entityType)}`),
+  createWorldEvent: (body: Record<string, unknown>) =>
+    request<import('../types/null').WorldEvent>('/world-graph/events', { method: 'POST', body: JSON.stringify(body) }),
+  createRelationship: (body: Record<string, unknown>) =>
+    request<import('../types/null').RelationshipEdge>('/world-graph/relationships', { method: 'POST', body: JSON.stringify(body) }),
+};
