@@ -15,7 +15,7 @@ import { ObserverWorld } from '../../worlds/ObserverWorld';
 import { SettingsWorld } from '../../worlds/SettingsWorld';
 
 export const AppShell: React.FC = () => {
-  const { destination, loading, error } = useInvestigation();
+  const { destination, loading, error, reducedMotion, textScale } = useInvestigation();
 
   const renderWorld = () => {
     switch (destination) {
@@ -41,19 +41,25 @@ export const AppShell: React.FC = () => {
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex bg-[#050914] text-[#eef4ff]">
+    <div
+      className={`h-screen w-screen overflow-hidden flex bg-[#050b18] text-[#e8f4ff] null-scale-${textScale} ${
+        reducedMotion ? 'null-reduced-motion' : ''
+      }`}
+    >
       <NavigationRail />
       <div className="flex-1 min-w-0 flex flex-col">
         <ContextBar />
         <main className="flex-1 overflow-y-auto null-grid-backdrop p-5">
           {loading ? (
-            <div className="null-card p-6 text-sm text-cyan-200">Initializing PROJECT NULL local observatory…</div>
+            <div className="null-card p-6 text-sm text-[#a8e6ff]">Initializing PROJECT NULL local observatory…</div>
           ) : error ? (
             <div className="null-card p-6 border-rose-500/40 text-sm text-rose-200">
               Backend connection notice: {error}. Start the FastAPI server on port 8000 (`uvicorn app.main:app`).
             </div>
           ) : (
-            renderWorld()
+            <div key={destination} className={reducedMotion ? '' : 'null-world-enter'}>
+              {renderWorld()}
+            </div>
           )}
         </main>
       </div>

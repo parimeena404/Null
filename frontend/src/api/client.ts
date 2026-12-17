@@ -36,9 +36,24 @@ export const api = {
       discoveries: import('../types/null').Discovery[];
       hypotheses: import('../types/null').Hypothesis[];
       experiments: import('../types/null').Experiment[];
-      collections: Array<{ id: string; title: string; description: string; color_token: string; items: Array<{ item_id: string }> }>;
+      collections: Array<{ id: string; title: string; description: string; color_token: string; items: Array<{ item_type?: string; item_id: string }> }>;
       world_events: import('../types/null').WorldEvent[];
+      transformations?: import('../types/null').TransformationUniverse[];
+      candidates?: import('../types/null').CandidatePattern[];
+      suggestions?: import('../types/null').ObserverSuggestion[];
+      relationships?: import('../types/null').RelationshipEdge[];
     }>('/discovery/overview'),
+  createCollection: (body: { title: string; description?: string; color_token?: string }) =>
+    request<{ id: string; title: string; description: string; color_token: string; items: Array<{ item_id: string }> }>('/collections', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  addCollectionItem: (collectionId: string, item_type: string, item_id: string) =>
+    request(`/collections/${collectionId}/items`, {
+      method: 'POST',
+      body: JSON.stringify({ item_type, item_id }),
+    }),
+  exportCollection: (collectionId: string) => request<Record<string, unknown>>(`/collections/${collectionId}/export`),
 
   listObservations: (investigationId?: string) =>
     request<import('../types/null').Observation[]>(

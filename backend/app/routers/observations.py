@@ -11,7 +11,14 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.db.connection import db_transaction, get_connection
 from app.engines.ingestion import infer_payload_shape, parse_uploaded_file, sha256_text
-from app.schemas import AnnotationCreate, InvestigationCreate, ObservationCreate, ObservationUpdate
+from app.schemas import (
+    AnnotationCreate,
+    CollectionCreateRequest,
+    CollectionItemAddRequest,
+    InvestigationCreate,
+    ObservationCreate,
+    ObservationUpdate,
+)
 
 router = APIRouter(tags=["observations"])
 
@@ -85,8 +92,45 @@ def get_discovery_overview() -> dict[str, Any]:
             ]
             collections.append({**dict(col), "items": items})
         world_events = [
-            {**dict(r), "tags": json.loads(r["tags_json"] or "[]")}
-            for r in conn.execute("SELECT * FROM world_events ORDER BY occurred_at DESC LIMIT 12").fetchall()
+            {
+                **dict(r),
+                "tags": json.loads(r["tags_json"] or "[]"),
+                "topics": json.loads(r["topics_json"] or "[]") if "topics_json" in r.keys() else [],
+            }
+            for r in conn.execute("SELECT * FROM world_events ORDER BY occurred_at DESC LIMIT 24").fetchall()
+        ]
+        transformations = [
+            {
+                "id": r["id"],
+                "observation_id": r["observation_id"],
+                "parent_transformation_id": r["parent_transformation_id"],
+                "universe_name": r["universe_name"],
+                "operation": r["operation"],
+                "lineage_depth": r["lineage_depth"],
+                "seed": r["seed"],
+                "output_summary": json.loads(r["output_summary_json"] or "{}"),
+                "created_at": r["created_at"],
+            }
+            for r in conn.execute("SELECT * FROM transformations ORDER BY created_at DESC LIMIT 20").fetchall()
+        ]
+        candidates = [
+            {
+                **dict(r),
+                "source_ids": json.loads(r["source_ids_json"] or "[]"),
+                "statistical_evidence": json.loads(r["statistical_evidence_json"] or "{}"),
+            }
+            for r in conn.execute("SELECT * FROM candidate_patterns ORDER BY created_at DESC LIMIT 12").fetchall()
+        ]
+        suggestions = [
+            {
+                **dict(r),
+                "supporting_ids": json.loads(r["supporting_ids_json"] or "[]"),
+            }
+            for r in conn.execute("SELECT * FROM observer_suggestions ORDER BY created_at DESC LIMIT 10").fetchall()
+        ]
+        relationships = [
+            {**dict(r), "evidence": json.loads(r["evidence_json"] or "{}")}
+            for r in conn.execute("SELECT * FROM relationships ORDER BY created_at DESC LIMIT 40").fetchall()
         ]
         return {
             "investigations": investigations,
@@ -96,6 +140,65 @@ def get_discovery_overview() -> dict[str, Any]:
             "experiments": experiments,
             "collections": collections,
             "world_events": world_events,
+            "transformations": transformations,
+            "candidates": candidates,
+            "suggestions": suggestions,
+            "relationships": relationships,
+        }
+    finally:
+        conn.close()
+
+
+@router.post("/collections")
+def create_collection(body: CollectionCreateRequest) -> dict[str, Any]:
+    col_id = f"col_{uuid.uuid4().hex[:10]}"
+    now = _now()
+    with db_transaction() as conn:
+        conn.execute(
+            """INSERT INTO research_collections (id, project_id, title, description, color_token, created_at, updated_at)
+               VALUES (?, 'proj_null_observatory', ?, ?, ?, ?, ?)""",
+            (col_id, body.title.strip(), body.description.strip(), body.color_token, now, now),
+        )
+        row = conn.execute("SELECT * FROM research_collections WHERE id = ?", (col_id,)).fetchone()
+        return {**dict(row), "items": []}
+
+
+@router.post("/collections/{collection_id}/items")
+def add_collection_item(collection_id: str, body: CollectionItemAddRequest) -> dict[str, Any]:
+    now = _now()
+    with db_transaction() as conn:
+        col = conn.execute("SELECT * FROM research_collections WHERE id = ?", (collection_id,)).fetchone()
+        if not col:
+            raise HTTPException(status_code=404, detail="Collection not found")
+        cid = f"ci_{uuid.uuid4().hex[:10]}"
+        conn.execute(
+            """INSERT OR IGNORE INTO collection_items (id, collection_id, item_type, item_id, added_at)
+               VALUES (?, ?, ?, ?, ?)""",
+            (cid, collection_id, body.item_type, body.item_id, now),
+        )
+        items = [
+            dict(ci)
+            for ci in conn.execute("SELECT * FROM collection_items WHERE collection_id = ?", (collection_id,)).fetchall()
+        ]
+        return {**dict(col), "items": items}
+
+
+@router.get("/collections/{collection_id}/export")
+def export_collection(collection_id: str) -> dict[str, Any]:
+    conn = get_connection()
+    try:
+        col = conn.execute("SELECT * FROM research_collections WHERE id = ?", (collection_id,)).fetchone()
+        if not col:
+            raise HTTPException(status_code=404, detail="Collection not found")
+        items = [
+            dict(ci)
+            for ci in conn.execute("SELECT * FROM collection_items WHERE collection_id = ?", (collection_id,)).fetchall()
+        ]
+        return {
+            "format": "project-null-collection-v1",
+            "exported_at": _now(),
+            "collection": dict(col),
+            "items": items,
         }
     finally:
         conn.close()

@@ -245,3 +245,14 @@ class ObserverPreferenceUpdate(BaseModel):
     pref_value: Any
 
 
+class CollectionCreateRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+    description: str = ""
+    color_token: str = "cyan"
+
+
+class CollectionItemAddRequest(BaseModel):
+    item_type: str = Field(..., min_length=1, max_length=40)
+    item_id: str = Field(..., min_length=1, max_length=80)
+
+

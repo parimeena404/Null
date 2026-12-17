@@ -1,24 +1,26 @@
 @import "tailwindcss";
 
 :root {
-  --null-bg-midnight: #050914;
-  --null-bg-navy: #0b1326;
-  --null-bg-charcoal: #10182b;
-  --null-surface-elevated: rgba(16, 25, 48, 0.86);
-  --null-border-subtle: rgba(148, 163, 184, 0.16);
-  --null-border-cyan: rgba(34, 211, 238, 0.38);
+  /* Master Prompt 04 Exact Palette */
+  --null-bg-midnight: #050b18;
+  --null-bg-space: #081222;
+  --null-bg-charcoal: #171a21;
+  --null-bg-observatory: #102746;
 
-  --null-cyan: #22d3ee;
-  --null-ice: #bae6fd;
-  --null-indigo: #6366f1;
-  --null-violet: #8b5cf6;
+  --null-cyan: #39c6ff;
+  --null-ice: #a8e6ff;
+  --null-indigo: #393b85;
+  --null-violet: #8176d9;
+  --null-text-primary: #e8f4ff;
+  --null-text-secondary: #9fb4d0;
+  --null-text-muted: #6c7c96;
+
   --null-emerald: #10b981;
   --null-amber: #f59e0b;
   --null-rose: #f43f5e;
 
-  --null-text-primary: #eef4ff;
-  --null-text-secondary: #9fb0cc;
-  --null-text-muted: #64748b;
+  --null-border-subtle: rgba(168, 230, 255, 0.14);
+  --null-border-cyan: rgba(57, 198, 255, 0.45);
 
   --null-font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --null-font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
@@ -38,43 +40,96 @@ body,
   font-family: var(--null-font-sans);
 }
 
+.null-scale-sm {
+  font-size: 13px;
+}
+.null-scale-md {
+  font-size: 14px;
+}
+.null-scale-lg {
+  font-size: 16px;
+}
+
 .null-grid-backdrop {
+  background-color: #081222;
   background-image:
-    radial-gradient(circle at 18% 12%, rgba(34, 211, 238, 0.08), transparent 36%),
-    radial-gradient(circle at 82% 85%, rgba(99, 102, 241, 0.09), transparent 40%),
-    linear-gradient(to right, rgba(148, 163, 184, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    radial-gradient(circle at 15% 10%, rgba(57, 198, 255, 0.06), transparent 36%),
+    radial-gradient(circle at 85% 88%, rgba(129, 118, 217, 0.07), transparent 40%),
+    linear-gradient(to right, rgba(168, 230, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(168, 230, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
 }
 
 .null-card {
-  background: linear-gradient(160deg, rgba(14, 23, 44, 0.92), rgba(9, 15, 31, 0.96));
+  background: linear-gradient(165deg, rgba(23, 26, 33, 0.94), rgba(8, 18, 34, 0.96));
   border: 1px solid var(--null-border-subtle);
   border-radius: 0.75rem;
-  box-shadow: 0 10px 30px rgba(2, 6, 23, 0.45);
+  box-shadow: 0 10px 28px rgba(5, 11, 24, 0.55);
 }
 
 .null-card-active {
   border-color: var(--null-border-cyan);
-  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.16), 0 12px 32px rgba(8, 145, 178, 0.16);
+  box-shadow: 0 0 0 1px rgba(57, 198, 255, 0.22), 0 14px 36px rgba(16, 39, 70, 0.55);
+}
+
+.null-masonry-card {
+  break-inside: avoid;
+  margin-bottom: 1rem;
+  background: linear-gradient(170deg, rgba(23, 26, 33, 0.95), rgba(11, 21, 38, 0.98));
+  border: 1px solid rgba(168, 230, 255, 0.12);
+  border-radius: 0.85rem;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.null-masonry-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(57, 198, 255, 0.52);
+  box-shadow: 0 10px 26px rgba(5, 11, 24, 0.65), 0 0 0 1px rgba(57, 198, 255, 0.16);
+}
+
+.null-reduced-motion *,
+.null-reduced-motion *::before,
+.null-reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@keyframes nullFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.null-world-enter {
+  animation: nullFadeSlide 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:focus-visible {
+  outline: 2px solid #39c6ff;
+  outline-offset: 2px;
 }
 
 .null-mono {
   font-family: var(--null-font-mono);
 }
 
-/* Custom sleek scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #060b18;
+  background: #050b18;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(99, 102, 241, 0.35);
+  background: rgba(57, 59, 133, 0.55);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(34, 211, 238, 0.55);
+  background: rgba(57, 198, 255, 0.55);
 }

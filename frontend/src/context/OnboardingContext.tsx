@@ -13,83 +13,91 @@ export interface TourStep {
 export const ONBOARDING_STEPS: TourStep[] = [
   {
     id: 1,
-    title: 'Welcome to NULL',
+    title: 'PROJECT NULL Identity',
     destination: 'discovery_wall',
     summary:
-      'NULL preserves observations independently of interpretation. Raw data, mathematical structures, competing hypotheses, and failed experiments all coexist honestly.',
-    actionHint: 'Inspect the epistemic badges across the sample investigation.',
+      'NULL stands for an environment where observations exist before interpretation. Raw data, mathematical representations, and competing hypotheses coexist without bias.',
+    actionHint: 'Observe the dark midnight observatory palette and epistemic status markers.',
   },
   {
     id: 2,
-    title: 'Explore the Discovery Wall',
+    title: 'Welcome to the Discovery Universe',
     destination: 'discovery_wall',
     summary:
-      'Your default landing environment surfaces real-world datasets (like Fisher’s Iris), explicitly tagged synthetic benchmarks, coexisting hypotheses, and open questions.',
-    actionHint: 'Select any observation card to bind it to your active investigation context.',
+      'Explore two synchronized visual modes over the same real database: Mode A (Infinite Discovery Wall) and Mode B (Spatial 3D Universe).',
+    actionHint: 'Every card you select stays synchronized across all 7 worlds.',
   },
   {
     id: 3,
-    title: 'Enter the Observatory',
-    destination: 'observatory',
+    title: 'Introduction to the Discovery Wall',
+    destination: 'discovery_wall',
     summary:
-      'The Observatory is NULL’s spatial command center—displaying live investigations, discoveries, collections, and quick portals into every scientific world.',
-    actionHint: 'Click any node in the 3D/2D Observatory to jump directly to its workspace.',
+      'Browse a dense masonry wall of real observations, mathematical visualizations, experiments, candidate patterns, and global research.',
+    actionHint: 'Filter by category, search by property or ID, or click any card to inspect.',
   },
   {
     id: 4,
-    title: 'Understand the World Graph',
-    destination: 'world_graph',
+    title: 'Explore the 3D Observatory',
+    destination: 'observatory',
     summary:
-      'Connect local observations to historical publications, open-source technologies, organizations, and global scientific developments.',
-    actionHint: 'Inspect how Lorenz (1963) and Barabási–Albert (1999) link to local observations.',
+      'Enter Mode B: a 3D spatial knowledge sphere connecting observations, transformations, discoveries, and world developments.',
+    actionHint: 'Rotate, zoom, press ←/→ to cycle nodes, or R to reset camera.',
   },
   {
     id: 5,
-    title: 'Import an Observation',
-    destination: 'discovery_wall',
+    title: 'Open the World Graph',
+    destination: 'world_graph',
     summary:
-      'Bring in CSV, JSON, or raw numerical sequences without forcing a premature scientific category. Unknown and unclassified data are preserved verbatim.',
-    actionHint: 'Use "Import Observation" on the Discovery Wall to ingest or generate data.',
+      'Inspect the 3D Earth-like globe, knowledge network, timeline, and explainable investigation relevance across public scientific sources.',
+    actionHint: 'Items without geographic coordinates stay honestly in non-geographic mode.',
   },
   {
     id: 6,
-    title: 'Enter the Structure Room',
-    destination: 'structure_room',
+    title: 'Import a First Observation',
+    destination: 'discovery_wall',
     summary:
-      'Examine observations mathematically: compute FFT power spectra, autocorrelation, permutation entropy, phase-space delay embeddings, matrix SVD, or graph centralities.',
-    actionHint: 'Inspect the Coupled Oscillator or Logistic Map to compare spectral vs permutation entropy.',
+      'Import CSV, JSON, or raw numerical sequences without forcing a premature category—or generate deterministic synthetic benchmarks.',
+    actionHint: 'Use "Import Observation" in the Discovery Wall search bar.',
   },
   {
     id: 7,
-    title: 'Create a Parallel Universe',
+    title: 'Perform a Transformation',
     destination: 'parallel_universes',
     summary:
-      'Branch counterfactual transformations (normalization, permutation surrogates, noise, reversal, graph rewiring) while preserving full parent-child lineage.',
-    actionHint: 'Create a seeded permutation surrogate to test whether temporal order matters.',
+      'Spawn immutable Parallel Universes (normalization, permutation surrogates, noise, graph rewiring) and explore What-If simulations.',
+    actionHint: 'Compare original vs transformed properties in overlay or side-by-side view.',
   },
   {
     id: 8,
-    title: 'Run a First Experiment',
+    title: 'Run an Experiment',
     destination: 'experiment_chamber',
     summary:
-      'Test hypotheses reproducibly with recorded seeds and software versions. Validated, refuted, inconclusive, and failed runs are all preserved.',
-    actionHint: 'Run "Permutation Entropy vs Shuffled Surrogates" on the Logistic Map.',
+      'Execute seeded multi-trial statistical tests against negative controls, track effect sizes & 95% CIs, and log failed runs honestly.',
+    actionHint: 'Test a hypothesis in Experiment Chamber or scan for Candidate Patterns.',
   },
   {
     id: 9,
     title: 'Meet the Observer',
     destination: 'observer',
     summary:
-      'Your user-governed research companion operates strictly under explicit permission toggles with a full audit log.',
-    actionHint: 'Ask Observer to "suggest experiments" or test its permission boundaries.',
+      'Your floating, bounded research companion operates across 4 modes (PASSIVE, ASSIST, WATCH, RESEARCH) with 10 explainable modules.',
+    actionHint: 'Summon the floating Observer anytime from the bottom-left dock.',
   },
   {
     id: 10,
-    title: 'Visit the Memory Vault',
+    title: 'Configure Permissions',
+    destination: 'observer',
+    summary:
+      'Enforce strict 17-rule authority: Observer cannot alter permissions, run shell commands, or act on rejected suggestions.',
+    actionHint: 'Toggle each permission explicitly in the Observer Permission Matrix.',
+  },
+  {
+    id: 11,
+    title: 'Save Your First Discovery',
     destination: 'memory_vault',
     summary:
-      'Search every observation, transformation, hypothesis, experiment, and annotation, verify SQLite integrity, create backups, and deterministically replay experiments.',
-    actionHint: 'Click "Replay" on any logged experiment to verify exact metric reproduction.',
+      'Preserve discoveries in the Memory Vault, inspect their complete Discovery Genome genealogy, and replay seeded experiments.',
+    actionHint: 'Open Discovery Genome or export your collection from My Universe.',
   },
 ];
 

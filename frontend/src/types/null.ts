@@ -257,6 +257,40 @@ export interface ObserverSuggestion {
   created_at: string;
 }
 
+export type WallObjectKind =
+  | 'observation'
+  | 'discovery'
+  | 'world_event'
+  | 'experiment'
+  | 'transformation'
+  | 'candidate'
+  | 'hypothesis'
+  | 'collection';
+
+export interface WallItemRef {
+  uid: string;
+  kind: WallObjectKind;
+  recordId: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  categories: string[];
+  source: string;
+  date: string;
+  originClass?: string;
+  observationId?: string;
+  sourceUrl?: string;
+  aspectRatio: 'tall' | 'medium' | 'compact' | 'wide';
+  rawRecord: Record<string, unknown>;
+}
+
+export interface SavedSearch {
+  id: string;
+  name: string;
+  query: string;
+  category: string;
+}
+
 export interface RelationshipEdge {
   id: string;
   source_type: string;

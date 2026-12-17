@@ -6,7 +6,20 @@ import { useOnboarding } from '../context/OnboardingContext';
 import { ResearchCard } from '../components/common/ResearchCard';
 
 export const SettingsWorld: React.FC = () => {
-  const { hardware, tierSetting, setPerformanceTierOverride, refreshAll } = useInvestigation();
+  const {
+    hardware,
+    tierSetting,
+    setPerformanceTierOverride,
+    reducedMotion,
+    setReducedMotion,
+    textScale,
+    setTextScale,
+    soundEnabled,
+    setSoundEnabled,
+    soundVolume,
+    setSoundVolume,
+    refreshAll,
+  } = useInvestigation();
   const { startTour } = useOnboarding();
   const [backups, setBackups] = useState<Array<{ backup_file: string; size_bytes: number; modified_at: string }>>([]);
   const [qaResult, setQaResult] = useState<Awaited<ReturnType<typeof api.runQaBenchmark>> | null>(null);
@@ -86,23 +99,81 @@ export const SettingsWorld: React.FC = () => {
             <div className="text-xs text-[#64748b]">Loading hardware profile…</div>
           )}
 
-          <div className="mt-4 pt-3 border-t border-slate-800">
-            <label className="block text-[11px] font-mono text-[#9fb0cc] mb-1.5">Render Quality Tier Override</label>
-            <div className="flex flex-wrap gap-2">
-              {(['auto', 'low_resource', 'balanced', 'high'] as const).map((tier) => (
+          <div className="mt-4 pt-3 border-t border-slate-800 space-y-3">
+            <div>
+              <label className="block text-[11px] font-mono text-[#9fb0cc] mb-1.5">Render Quality Tier Override</label>
+              <div className="flex flex-wrap gap-2">
+                {(['auto', 'low_resource', 'balanced', 'high'] as const).map((tier) => (
+                  <button
+                    key={tier}
+                    type="button"
+                    onClick={() => void setPerformanceTierOverride(tier)}
+                    className={`rounded-md border px-2.5 py-1 text-xs font-mono ${
+                      tierSetting === tier
+                        ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100'
+                        : 'border-slate-700 bg-[#070d1d] text-[#9fb0cc]'
+                    }`}
+                  >
+                    {tier}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/70">
+              <span className="text-xs text-[#c8d6ee]">Reduced Motion (Accessibility)</span>
+              <button
+                type="button"
+                onClick={() => setReducedMotion(!reducedMotion)}
+                className={`rounded border px-2.5 py-1 text-xs font-mono ${
+                  reducedMotion ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100' : 'border-slate-700 text-[#9fb0cc]'
+                }`}
+              >
+                {reducedMotion ? 'ENABLED' : 'OFF'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-[#c8d6ee]">Text Scaling</span>
+              <div className="flex gap-1.5">
+                {(['sm', 'md', 'lg'] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setTextScale(sz)}
+                    className={`rounded border px-2 py-0.5 text-xs font-mono ${
+                      textScale === sz ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100' : 'border-slate-700 text-[#9fb0cc]'
+                    }`}
+                  >
+                    {sz.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-[#c8d6ee]">Ambient Soundscape (Default Off)</span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={soundVolume}
+                  onChange={(e) => setSoundVolume(Number(e.target.value))}
+                  aria-label="Ambient sound volume"
+                  className="w-24"
+                />
                 <button
-                  key={tier}
                   type="button"
-                  onClick={() => void setPerformanceTierOverride(tier)}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-mono ${
-                    tierSetting === tier
-                      ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100'
-                      : 'border-slate-700 bg-[#070d1d] text-[#9fb0cc]'
+                  onClick={() => setSoundEnabled(!soundEnabled)}
+                  className={`rounded border px-2.5 py-1 text-xs font-mono ${
+                    soundEnabled ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100' : 'border-slate-700 text-[#9fb0cc]'
                   }`}
                 >
-                  {tier}
+                  {soundEnabled ? 'ON' : 'MUTED'}
                 </button>
-              ))}
+              </div>
             </div>
           </div>
         </ResearchCard>
