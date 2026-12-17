@@ -13,6 +13,9 @@ from sklearn.datasets import load_iris
 
 from app.config import ARTIFACTS_DIR, SEEDS_DIR, ensure_directories
 from app.db.connection import db_transaction
+from app.engines.experiments import run_experiment_trials
+from app.engines.missions_engine import generate_research_missions
+from app.engines.parallel_universe import apply_transformation
 from app.engines.synthetic_datasets import (
     generate_chaotic_logistic_map,
     generate_noisy_chirp_signal,
@@ -307,6 +310,104 @@ def seed_initial_world(db_path: Path | None = None) -> dict[str, Any]:
                 (*row, now, now),
             )
 
+        # Seed end-to-end Parallel Universes + Reproducible Experiments for Discovery Genome
+        osc_gen = generate_periodic_coupled_oscillator()
+        tx_z = apply_transformation(osc_gen["payload"], "time_series", "normalize_zscore", {}, seed=42)
+        tx_z_json = json.dumps(tx_z["payload"])
+        conn.execute(
+            """INSERT INTO transformations
+               (id, observation_id, parent_transformation_id, universe_name, operation, params_json,
+                seed, lineage_depth, output_summary_json, output_payload_json, artifact_path, checksum_sha256, software_version_json, created_at)
+               VALUES (?, ?, NULL, ?, 'normalize_zscore', '{}', 42, 1, ?, ?, NULL, ?, ?, ?)""",
+            (
+                "univ_osc_zscore",
+                "obs_oscillator",
+                "Oscillator Z-Normalized",
+                json.dumps({"stats": tx_z["summary"], "delta": tx_z["delta"]}),
+                tx_z_json,
+                _sha256(tx_z_json),
+                json.dumps(tx_z.get("software_version", {})),
+                now,
+            ),
+        )
+
+        tx_perm = apply_transformation(tx_z["payload"], "time_series", "permute", {}, seed=42)
+        tx_perm_json = json.dumps(tx_perm["payload"])
+        conn.execute(
+            """INSERT INTO transformations
+               (id, observation_id, parent_transformation_id, universe_name, operation, params_json,
+                seed, lineage_depth, output_summary_json, output_payload_json, artifact_path, checksum_sha256, software_version_json, created_at)
+               VALUES (?, ?, ?, ?, 'permute', '{}', 42, 2, ?, ?, NULL, ?, ?, ?)""",
+            (
+                "univ_osc_permuted",
+                "obs_oscillator",
+                "univ_osc_zscore",
+                "Permuted Spectral Negative Control",
+                json.dumps({"stats": tx_perm["summary"], "delta": tx_perm["delta"]}),
+                tx_perm_json,
+                _sha256(tx_perm_json),
+                json.dumps(tx_perm.get("software_version", {})),
+                now,
+            ),
+        )
+
+        exp_fft = run_experiment_trials(
+            "periodicity_fft_test", osc_gen["payload"], "time_series", {"min_peak_fraction": 0.20}, seed=42, n_trials=1
+        )
+        conn.execute(
+            """INSERT INTO experiments
+               (id, investigation_id, hypothesis_id, observation_id, transformation_id, title, method,
+                variables_json, parameters_json, seed, status, outcome, metrics_json, comparison_json,
+                reproducibility_json, notes, expected_outcome, effect_size, confidence_interval_json, n_trials, created_at)
+               VALUES (?, ?, ?, ?, NULL, ?, 'periodicity_fft_test', '{}', ?, 42, ?, ?, ?, '{}', ?, ?, ?, ?, ?, 1, ?)""",
+            (
+                "exp_osc_fft_seed",
+                inv_sample_id,
+                "hyp_periodic_peaks",
+                "obs_oscillator",
+                "FFT Harmonic Peak Validation (Coupled Oscillator)",
+                json.dumps({"min_peak_fraction": 0.20}),
+                exp_fft["status"],
+                exp_fft["outcome"],
+                json.dumps(exp_fft["metrics"]),
+                json.dumps(exp_fft["reproducibility"]),
+                "Baseline positive validation before permutation negative control.",
+                "validated",
+                exp_fft.get("effect_size"),
+                json.dumps(exp_fft.get("confidence_interval", {})),
+                now,
+            ),
+        )
+
+        exp_ctrl = run_experiment_trials(
+            "periodicity_fft_test", tx_perm["payload"], "time_series", {"min_peak_fraction": 0.20}, seed=42, n_trials=1
+        )
+        conn.execute(
+            """INSERT INTO experiments
+               (id, investigation_id, hypothesis_id, observation_id, transformation_id, title, method,
+                variables_json, parameters_json, seed, status, outcome, metrics_json, comparison_json,
+                reproducibility_json, notes, expected_outcome, effect_size, confidence_interval_json, n_trials, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, 'periodicity_fft_test', '{}', ?, 42, ?, ?, ?, '{}', ?, ?, ?, ?, ?, 1, ?)""",
+            (
+                "exp_osc_perm_control",
+                inv_sample_id,
+                "hyp_periodic_peaks",
+                "obs_oscillator",
+                "univ_osc_permuted",
+                "Negative Control: Permuted Surrogate FFT Test",
+                json.dumps({"min_peak_fraction": 0.20}),
+                exp_ctrl["status"],
+                exp_ctrl["outcome"],
+                json.dumps(exp_ctrl["metrics"]),
+                json.dumps(exp_ctrl["reproducibility"]),
+                "Confirms spectral peak disappears when temporal ordering is destroyed.",
+                "refuted",
+                exp_ctrl.get("effect_size"),
+                json.dumps(exp_ctrl.get("confidence_interval", {})),
+                now,
+            ),
+        )
+
         # Sample discoveries & collection
         conn.execute(
             """INSERT INTO discoveries
@@ -315,15 +416,28 @@ def seed_initial_world(db_path: Path | None = None) -> dict[str, Any]:
             (
                 "disc_spectral_signature",
                 inv_sample_id,
-                None,
+                "exp_osc_fft_seed",
                 "obs_oscillator",
                 "Bimodal Frequency Lock in Coupled Oscillator",
-                "FFT decomposition cleanly recovers the 1.20 Hz and 2.75 Hz modes without spectral leakage artifacts.",
+                "FFT decomposition cleanly recovers the 1.20 Hz and 2.75 Hz modes and fails as expected on the permuted negative control.",
                 "validated_result",
                 "validated",
                 0.88,
-                json.dumps(["fft", "periodicity", "synthetic_benchmark"]),
+                json.dumps(["fft", "periodicity", "synthetic_benchmark", "replicated"]),
                 now,
+                now,
+            ),
+        )
+        conn.execute(
+            """INSERT INTO discovery_branches
+               (id, investigation_id, parent_branch_id, discovery_id, name, rationale, status, created_at)
+               VALUES (?, ?, NULL, ?, ?, ?, 'active', ?)""",
+            (
+                "branch_chaos_followup",
+                inv_sample_id,
+                "disc_spectral_signature",
+                "Compare Spectral Lock Against Logistic Chaos",
+                "Test whether permutation entropy separates deterministic chaos from coupled harmonic oscillation.",
                 now,
             ),
         )
@@ -435,5 +549,7 @@ def seed_initial_world(db_path: Path | None = None) -> dict[str, Any]:
                 "INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?)",
                 (k, json.dumps(v), now),
             )
+
+        generate_research_missions(conn, investigation_id=inv_sample_id)
 
         return {"seeded": True, "profile_id": profile_id, "project_id": project_id}

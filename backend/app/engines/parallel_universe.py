@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import math
+import sys
 from typing import Any
 
 import networkx as nx
@@ -16,17 +17,28 @@ import numpy as np
 from app.engines.math_structure import analyze_graph_structure, analyze_1d_structure
 
 
+def get_software_versions() -> dict[str, str]:
+    return {
+        "python": sys.version.split()[0],
+        "numpy": np.__version__,
+        "networkx": nx.__version__,
+    }
+
+
 AVAILABLE_OPERATIONS = [
     {"id": "normalize_zscore", "label": "Z-Score Normalization", "targets": ["sequence", "time_series"], "params": []},
     {"id": "normalize_minmax", "label": "Min-Max [0, 1] Scaling", "targets": ["sequence", "time_series"], "params": []},
     {"id": "reverse", "label": "Time / Sequence Reversal", "targets": ["sequence", "time_series"], "params": []},
     {"id": "scale", "label": "Scalar Multiplication", "targets": ["sequence", "time_series"], "params": ["factor"]},
+    {"id": "affine_transform", "label": "Affine Transform (scale * x + shift)", "targets": ["sequence", "time_series"], "params": ["scale", "shift"]},
     {"id": "permute", "label": "Seeded Random Permutation (Surrogate)", "targets": ["sequence", "time_series"], "params": ["seed"]},
     {"id": "add_noise", "label": "Controlled Gaussian Noise", "targets": ["sequence", "time_series"], "params": ["sigma", "seed"]},
     {"id": "downsample", "label": "Uniform Downsampling", "targets": ["sequence", "time_series"], "params": ["step"]},
+    {"id": "change_temporal_resolution", "label": "Bin-Averaged Temporal Resolution Change", "targets": ["sequence", "time_series"], "params": ["bin_size"]},
     {"id": "remove_outliers", "label": "Trim Extreme Observations (|z| > k)", "targets": ["sequence", "time_series"], "params": ["z_threshold"]},
     {"id": "first_difference", "label": "Discrete First Difference (dx)", "targets": ["sequence", "time_series"], "params": []},
     {"id": "moving_average", "label": "Causal Moving Average Smoothing", "targets": ["sequence", "time_series"], "params": ["window"]},
+    {"id": "reorder_graph_nodes", "label": "Isomorphic Node Relabeling / Reordering", "targets": ["graph"], "params": ["seed"]},
     {"id": "graph_rewire", "label": "Degree-Preserving Edge Rewiring", "targets": ["graph"], "params": ["swaps", "seed"]},
     {"id": "graph_remove_hub", "label": "Targeted Top-Hub Removal", "targets": ["graph"], "params": ["k"]},
     {"id": "graph_remove_edges_random", "label": "Random Edge Perturbation Removal", "targets": ["graph"], "params": ["fraction", "seed"]},
@@ -74,6 +86,16 @@ def apply_transformation(
         factor = float(params.get("factor", 2.0))
         new_vals = vals * factor
         new_ts = timestamps
+    elif operation == "affine_transform":
+        sc = float(params.get("scale", 1.0))
+        sh = float(params.get("shift", 10.0))
+        new_vals = vals * sc + sh
+        new_ts = timestamps
+    elif operation == "change_temporal_resolution":
+        bin_size = max(2, min(int(params.get("bin_size", 2)), len(vals) // 3))
+        trimmed_len = (len(vals) // bin_size) * bin_size
+        new_vals = vals[:trimmed_len].reshape(-1, bin_size).mean(axis=1)
+        new_ts = timestamps[:trimmed_len].reshape(-1, bin_size).mean(axis=1) if timestamps is not None else None
     elif operation == "permute":
         idx = rng.permutation(len(vals))
         new_vals = vals[idx]
@@ -131,6 +153,7 @@ def apply_transformation(
         "payload": out_payload,
         "summary": child_stats,
         "delta": delta,
+        "software_version": get_software_versions(),
     }
 
 
@@ -147,7 +170,12 @@ def _transform_graph(
     use_seed = seed if seed is not None else int(params.get("seed", 42))
     rng = np.random.default_rng(use_seed)
 
-    if operation == "graph_rewire":
+    if operation == "reorder_graph_nodes":
+        orig_nodes = list(g.nodes())
+        perm = rng.permutation(len(orig_nodes))
+        mapping = {orig_nodes[i]: f"R{int(perm[i])}" for i in range(len(orig_nodes))}
+        g = nx.relabel_nodes(g, mapping)
+    elif operation == "graph_rewire":
         swaps = int(params.get("swaps", max(1, g.number_of_edges())))
         if g.number_of_nodes() >= 4 and g.number_of_edges() >= 2:
             nx.double_edge_swap(g, nswap=swaps, max_tries=swaps * 10, seed=use_seed)
@@ -185,4 +213,5 @@ def _transform_graph(
         "payload": out_payload,
         "summary": child_summary,
         "delta": delta,
+        "software_version": get_software_versions(),
     }

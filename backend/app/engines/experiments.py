@@ -238,3 +238,92 @@ def _failed_result(reason: str, repro: dict[str, Any]) -> dict[str, Any]:
         "comparison": {},
         "reproducibility": repro,
     }
+
+
+def _extract_primary_effect(method: str, metrics: dict[str, Any]) -> float | None:
+    if method == "periodicity_fft_test":
+        return metrics.get("max_peak_power_fraction")
+    if method == "trend_mann_kendall_test":
+        return metrics.get("kendall_tau")
+    if method == "normality_shapiro_test":
+        return metrics.get("shapiro_w")
+    if method == "determinism_surrogate_test":
+        return metrics.get("z_score")
+    if method == "linear_fit_residual_test":
+        return metrics.get("r_squared")
+    if method == "graph_small_world_test":
+        return metrics.get("clustering_ratio")
+    return None
+
+
+def run_experiment_trials(
+    method: str,
+    payload: dict[str, Any],
+    data_type: str,
+    parameters: dict[str, Any] | None = None,
+    seed: int = 42,
+    n_trials: int = 1,
+    comparison_payload: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run 1..25 seeded trials, returning primary metrics, honest effect size, and 95% CI when multi-trial."""
+    base = run_experiment_method(
+        method=method,
+        payload=payload,
+        data_type=data_type,
+        parameters=parameters,
+        seed=seed,
+        comparison_payload=comparison_payload,
+    )
+    if base["status"] == "failed":
+        return {**base, "effect_size": None, "confidence_interval": {}, "n_trials": n_trials}
+
+    eff0 = _extract_primary_effect(method, base["metrics"])
+    if n_trials <= 1:
+        return {
+            **base,
+            "effect_size": eff0,
+            "confidence_interval": {"note": "Single deterministic/seeded trial; run n_trials > 1 for empirical CI."}
+            if eff0 is not None
+            else {},
+            "n_trials": 1,
+        }
+
+    effects = [eff0] if eff0 is not None else []
+    validated_count = 1 if base["outcome"] == "validated" else 0
+    for i in range(1, n_trials):
+        tr = run_experiment_method(
+            method=method,
+            payload=payload,
+            data_type=data_type,
+            parameters=parameters,
+            seed=seed + i * 17,
+            comparison_payload=comparison_payload,
+        )
+        if tr["outcome"] == "validated":
+            validated_count += 1
+        e_i = _extract_primary_effect(method, tr["metrics"])
+        if e_i is not None:
+            effects.append(e_i)
+
+    ci: dict[str, Any] = {}
+    mean_eff = eff0
+    if len(effects) >= 2:
+        arr = np.array(effects, dtype=float)
+        mean_eff = round(float(np.mean(arr)), 6)
+        std_eff = float(np.std(arr, ddof=1))
+        margin = 1.96 * std_eff / np.sqrt(len(arr))
+        ci = {
+            "mean": mean_eff,
+            "std": round(std_eff, 6),
+            "ci_95_low": round(mean_eff - margin, 6),
+            "ci_95_high": round(mean_eff + margin, 6),
+            "validated_trials": validated_count,
+            "total_trials": n_trials,
+        }
+
+    return {
+        **base,
+        "effect_size": mean_eff,
+        "confidence_interval": ci,
+        "n_trials": n_trials,
+    }

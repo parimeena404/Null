@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 
 from app.db.connection import db_transaction, get_connection
-from app.engines.experiments import EXPERIMENT_METHODS, run_experiment_method
+from app.engines.experiments import EXPERIMENT_METHODS, run_experiment_trials
 from app.schemas import DiscoveryCreate, ExperimentRunRequest, HypothesisCreate
 
 router = APIRouter(tags=["experiments"])
@@ -93,6 +93,9 @@ def list_experiments(investigation_id: str | None = None, observation_id: str | 
                 "metrics": json.loads(r["metrics_json"] or "{}"),
                 "comparison": json.loads(r["comparison_json"] or "{}"),
                 "reproducibility": json.loads(r["reproducibility_json"] or "{}"),
+                "confidence_interval": json.loads(r["confidence_interval_json"] or "{}")
+                if "confidence_interval_json" in r.keys()
+                else {},
             }
             for r in rows
         ]
@@ -124,12 +127,13 @@ def execute_experiment(body: ExperimentRunRequest) -> dict[str, Any]:
             if comp_tx:
                 comp_payload = json.loads(comp_tx["output_payload_json"])
 
-        result = run_experiment_method(
+        result = run_experiment_trials(
             method=body.method,
             payload=payload,
             data_type=obs["data_type"],
             parameters=body.parameters,
             seed=body.seed,
+            n_trials=body.n_trials,
             comparison_payload=comp_payload,
         )
 
@@ -139,8 +143,8 @@ def execute_experiment(body: ExperimentRunRequest) -> dict[str, Any]:
             """INSERT INTO experiments
                (id, investigation_id, hypothesis_id, observation_id, transformation_id, title, method,
                 variables_json, parameters_json, seed, status, outcome, metrics_json, comparison_json,
-                reproducibility_json, notes, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                reproducibility_json, notes, expected_outcome, effect_size, confidence_interval_json, n_trials, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 exp_id,
                 body.investigation_id or obs["investigation_id"],
@@ -158,6 +162,10 @@ def execute_experiment(body: ExperimentRunRequest) -> dict[str, Any]:
                 json.dumps(result["comparison"]),
                 json.dumps(result["reproducibility"]),
                 body.notes,
+                body.expected_outcome,
+                result.get("effect_size"),
+                json.dumps(result.get("confidence_interval", {})),
+                result.get("n_trials", body.n_trials),
                 now,
             ),
         )
@@ -177,6 +185,7 @@ def execute_experiment(body: ExperimentRunRequest) -> dict[str, Any]:
             "metrics": json.loads(row["metrics_json"]),
             "comparison": json.loads(row["comparison_json"]),
             "reproducibility": json.loads(row["reproducibility_json"]),
+            "confidence_interval": json.loads(row["confidence_interval_json"] or "{}"),
         }
 
 

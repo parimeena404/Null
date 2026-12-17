@@ -12,6 +12,7 @@ from app.db.migrate import apply_migrations
 from app.db.seed import seed_initial_world
 from app.routers import (
     datasets,
+    discovery_engine,
     experiments,
     observer,
     observations,
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
     app.include_router(vault.router, prefix=prefix)
     app.include_router(observer.router, prefix=prefix)
     app.include_router(world_graph.router, prefix=prefix)
+    app.include_router(discovery_engine.router, prefix=prefix)
 
     return app
 

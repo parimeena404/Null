@@ -30,6 +30,7 @@ def _serialize_tx(row: Any) -> dict[str, Any]:
         "lineage_depth": row["lineage_depth"],
         "output_summary": json.loads(row["output_summary_json"] or "{}"),
         "output_payload": json.loads(row["output_payload_json"]) if row["output_payload_json"] else None,
+        "software_version": json.loads(row["software_version_json"] or "{}") if "software_version_json" in row.keys() else {},
         "checksum_sha256": row["checksum_sha256"],
         "created_at": row["created_at"],
     }
@@ -122,8 +123,8 @@ def create_parallel_universe(body: TransformationCreate) -> dict[str, Any]:
         conn.execute(
             """INSERT INTO transformations
                (id, observation_id, parent_transformation_id, universe_name, operation, params_json,
-                seed, lineage_depth, output_summary_json, output_payload_json, artifact_path, checksum_sha256, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)""",
+                seed, lineage_depth, output_summary_json, output_payload_json, artifact_path, checksum_sha256, software_version_json, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)""",
             (
                 tx_id,
                 body.observation_id,
@@ -136,6 +137,7 @@ def create_parallel_universe(body: TransformationCreate) -> dict[str, Any]:
                 json.dumps(summary_bundle),
                 out_json,
                 digest,
+                json.dumps(res.get("software_version", {})),
                 now,
             ),
         )

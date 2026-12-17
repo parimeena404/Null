@@ -205,7 +205,7 @@ export const DiscoveryWall: React.FC = () => {
               </div>
             </ResearchCard>
 
-            <ResearchCard title="Discoveries & Open Questions" subtitle="Tracked verification states">
+            <ResearchCard title="Discoveries & Open Questions" subtitle="Tracked verification states & Discovery Genomes">
               <div className="space-y-2.5">
                 {discoveries.slice(0, 4).map((d) => (
                   <div key={d.id} className="rounded-lg border border-slate-800 bg-[#070d1d] p-2.5">
@@ -214,6 +214,16 @@ export const DiscoveryWall: React.FC = () => {
                       <EpistemicBadge value={d.verification_status} />
                     </div>
                     <p className="mt-1 text-[11px] text-[#9fb0cc] line-clamp-2">{d.summary}</p>
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="font-mono text-[10px] text-[#64748b]">id={d.id}</span>
+                      <button
+                        type="button"
+                        onClick={() => navigate('memory_vault')}
+                        className="rounded border border-emerald-400/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-200 hover:bg-emerald-500/20"
+                      >
+                        Inspect Genome →
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

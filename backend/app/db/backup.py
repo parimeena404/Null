@@ -36,6 +36,14 @@ EXPORT_TABLES = [
     "observer_permissions",
     "observer_audit_log",
     "world_events",
+    "structural_comparisons",
+    "invariant_checks",
+    "candidate_patterns",
+    "whatif_simulations",
+    "constellations",
+    "constellation_members",
+    "research_missions",
+    "async_jobs",
 ]
 
 

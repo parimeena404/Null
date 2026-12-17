@@ -129,4 +129,107 @@ export const api = {
     request<import('../types/null').WorldEvent>('/world-graph/events', { method: 'POST', body: JSON.stringify(body) }),
   createRelationship: (body: Record<string, unknown>) =>
     request<import('../types/null').RelationshipEdge>('/world-graph/relationships', { method: 'POST', body: JSON.stringify(body) }),
+
+  // Master Prompt 02 Scientific Discovery Engine endpoints
+  getPipeline: (observationId: string) =>
+    request<{ observation_id: string; title: string; stages: import('../types/null').PipelineStageInfo[] }>(
+      `/engine/pipeline/${observationId}`
+    ),
+  getRepresentations: (observationId: string) =>
+    request<{
+      observation_id: string;
+      provenance: Record<string, unknown>;
+      original: Record<string, unknown>;
+      normalized: Record<string, unknown> | null;
+      alternative: Record<string, unknown> | null;
+      metadata_hidden: Record<string, unknown>;
+    }>(`/engine/representations/${observationId}`),
+  listComparisonMethods: () =>
+    request<Array<{ id: string; label: string; targets: string[] }>>('/engine/compare/methods'),
+  listComparisons: () => request<import('../types/null').ComparisonResult[]>('/engine/comparisons'),
+  runComparison: (body: Record<string, unknown>) =>
+    request<import('../types/null').ComparisonResult>('/engine/compare', { method: 'POST', body: JSON.stringify(body) }),
+  listInvariantGroups: () =>
+    request<Array<{ id: string; label: string; targets: string[] }>>('/engine/invariants/groups'),
+  listInvariantChecks: (observationId: string) =>
+    request<import('../types/null').InvariantCheckResult[]>(`/engine/invariants/${observationId}`),
+  checkInvariants: (body: Record<string, unknown>) =>
+    request<import('../types/null').InvariantCheckResult>('/engine/invariants/check', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  listCandidates: (investigationId?: string) =>
+    request<import('../types/null').CandidatePattern[]>(
+      `/engine/candidates${investigationId ? `?investigation_id=${encodeURIComponent(investigationId)}` : ''}`
+    ),
+  scanCandidates: (investigationId?: string) =>
+    request<import('../types/null').CandidatePattern[]>(
+      `/engine/candidates/scan${investigationId ? `?investigation_id=${encodeURIComponent(investigationId)}` : ''}`,
+      { method: 'POST' }
+    ),
+  updateCandidateStage: (id: string, lifecycle_stage: string) =>
+    request<import('../types/null').CandidatePattern>(`/engine/candidates/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ lifecycle_stage }),
+    }),
+  getDiscoveryGenome: (discoveryId: string) =>
+    request<{
+      discovery: import('../types/null').Discovery;
+      provenance: Record<string, unknown>;
+      transformations: Array<Record<string, unknown>>;
+      hypotheses: Array<Record<string, unknown>>;
+      experiments: Array<Record<string, unknown>>;
+      failed_experiments: Array<Record<string, unknown>>;
+      branches: Array<Record<string, unknown>>;
+      genealogy_graph: {
+        nodes: Array<{ id: string; kind: string; label: string; stage: string }>;
+        edges: Array<{ source: string; target: string; relation: string }>;
+      };
+      reproduction_instructions: Record<string, unknown>;
+    }>(`/engine/genome/${discoveryId}`),
+  listWhatIf: (observationId: string) =>
+    request<import('../types/null').WhatIfSimulation[]>(`/engine/whatif/${observationId}`),
+  runWhatIf: (body: Record<string, unknown>) =>
+    request<import('../types/null').WhatIfSimulation>('/engine/whatif', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  getTemporalObservatory: (observationId?: string) =>
+    request<{
+      timeline: Array<{ id: string; kind: string; title: string; event_time: string; publication_time: string | null; retrieval_time: string }>;
+      regime_analysis: Record<string, unknown>;
+      clock_note: string;
+    }>(`/engine/temporal${observationId ? `?observation_id=${encodeURIComponent(observationId)}` : ''}`),
+  listConstellations: () => request<import('../types/null').Constellation[]>('/engine/constellations'),
+  autoClusterConstellations: (investigationId?: string) =>
+    request<import('../types/null').Constellation[]>(
+      `/engine/constellations/auto${investigationId ? `?investigation_id=${encodeURIComponent(investigationId)}` : ''}`,
+      { method: 'POST' }
+    ),
+  createConstellation: (body: Record<string, unknown>) =>
+    request<import('../types/null').Constellation>('/engine/constellations', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  listMissions: () => request<import('../types/null').ResearchMission[]>('/engine/missions'),
+  generateMissions: (investigationId?: string) =>
+    request<import('../types/null').ResearchMission[]>(
+      `/engine/missions/generate${investigationId ? `?investigation_id=${encodeURIComponent(investigationId)}` : ''}`,
+      { method: 'POST' }
+    ),
+  actOnMission: (id: string, status: 'accepted' | 'rejected' | 'completed') =>
+    request<import('../types/null').ResearchMission>(`/engine/missions/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+  runQaBenchmark: () =>
+    request<{
+      total_cases: number;
+      passed_cases: number;
+      accuracy: number;
+      false_positive_rate: number;
+      computational_cost_ms: number;
+      cases: Array<{ case: string; expected: string; observed: string; passed: boolean; metric: unknown }>;
+      epistemic_note: string;
+    }>('/engine/qa/run', { method: 'POST' }),
 };

@@ -298,13 +298,18 @@ export const Observatory: React.FC = () => {
           </div>
         </ResearchCard>
 
-        <ResearchCard title="Important Discoveries & Open Questions" subtitle="Sorted by importance">
+        <ResearchCard title="Important Discoveries & Genomes" subtitle="Click any discovery to inspect its full computational genealogy">
           <div className="space-y-2">
             {discoveries.slice(0, 3).map((d) => (
-              <div key={d.id} className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-[#070d1d] px-2.5 py-2">
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => navigate('memory_vault')}
+                className="w-full text-left flex items-center justify-between gap-2 rounded border border-slate-800 bg-[#070d1d] px-2.5 py-2 hover:border-emerald-400/40"
+              >
                 <span className="truncate text-xs text-[#eef4ff]">{d.title}</span>
                 <EpistemicBadge value={d.verification_status} />
-              </div>
+              </button>
             ))}
           </div>
         </ResearchCard>

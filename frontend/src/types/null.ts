@@ -167,3 +167,89 @@ export interface RelationshipEdge {
   relation_type: string;
   weight: number;
 }
+
+export interface PipelineStageInfo {
+  stage: number;
+  name: string;
+  status: string;
+  artifact_count: number;
+  detail: unknown;
+}
+
+export interface ComparisonResult {
+  id: string;
+  left_label?: string;
+  right_label?: string;
+  method: string;
+  parameters: Record<string, unknown>;
+  result: Record<string, unknown>;
+  interpretation: string;
+  limitations: string;
+  sensitivity: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface InvariantCheckResult {
+  id: string;
+  observation_id: string;
+  transformation_group: string;
+  group_label?: string;
+  tolerance: number;
+  survived_properties: Array<{ property: string; before: number; after: number; abs_delta: number; rel_delta: number }>;
+  lost_properties: Array<{ property: string; before: number; after: number; abs_delta: number; rel_delta: number }>;
+  epistemic_statement?: string;
+  created_at: string;
+}
+
+export interface CandidatePattern {
+  id: string;
+  investigation_id: string | null;
+  pattern_type: string;
+  title: string;
+  description: string;
+  lifecycle_stage: 'OBSERVED' | 'CANDIDATE' | 'INVESTIGATING' | 'TESTED' | 'REPLICATED' | 'REJECTED' | 'UNRESOLVED';
+  source_ids: string[];
+  statistical_evidence: Record<string, unknown>;
+  uncertainty: Record<string, unknown>;
+  negative_control: Record<string, unknown>;
+  replication_count: number;
+  created_at: string;
+}
+
+export interface ResearchMission {
+  id: string;
+  mission_type: string;
+  title: string;
+  why_exists: string;
+  supporting_evidence: Record<string, unknown>;
+  investigation_goal: string;
+  required_data: string;
+  expected_effort: string;
+  limitations: string;
+  status: 'proposed' | 'accepted' | 'rejected' | 'completed';
+}
+
+export interface WhatIfSimulation {
+  id: string;
+  observation_id: string;
+  scenario_name: string;
+  simulation_type: string;
+  is_simulation: boolean;
+  assumptions: string[];
+  parameters: Record<string, unknown>;
+  original_summary: Record<string, unknown>;
+  simulated_summary: Record<string, unknown>;
+  simulated_payload: Record<string, unknown>;
+  uncertainty: Record<string, unknown>;
+  limitations: string;
+  created_at: string;
+}
+
+export interface Constellation {
+  id: string;
+  title: string;
+  grouping_mode: 'auto_candidate' | 'manual';
+  explanation: string;
+  metrics: Record<string, unknown>;
+  members: Array<{ id: string; member_type: string; member_id: string; role_note: string }>;
+}

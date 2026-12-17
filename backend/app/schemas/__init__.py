@@ -84,6 +84,8 @@ class ExperimentRunRequest(BaseModel):
     method: str
     variables: dict[str, Any] = Field(default_factory=dict)
     parameters: dict[str, Any] = Field(default_factory=dict)
+    expected_outcome: str = ""
+    n_trials: int = Field(default=1, ge=1, le=25)
     seed: int = 42
     notes: str = ""
 
@@ -146,3 +148,56 @@ class RelationshipCreate(BaseModel):
 
 class SettingUpdateRequest(BaseModel):
     value: Any
+
+
+class StructuralCompareRequest(BaseModel):
+    left_type: Literal["observation", "transformation"] = "observation"
+    left_id: str
+    right_type: Literal["observation", "transformation"] = "observation"
+    right_id: str
+    method: str
+    parameters: dict[str, Any] = Field(default_factory=dict)
+    investigation_id: str | None = None
+    save: bool = True
+
+
+class InvariantCheckRequest(BaseModel):
+    observation_id: str
+    transformation_id: str | None = None
+    transformation_group: str = "scale_group"
+    tolerance: float = Field(default=1e-3, gt=0.0, le=1.0)
+    params: dict[str, Any] = Field(default_factory=dict)
+    seed: int = 42
+
+
+class CandidateStageUpdateRequest(BaseModel):
+    lifecycle_stage: Literal[
+        "OBSERVED", "CANDIDATE", "INVESTIGATING", "TESTED", "REPLICATED", "REJECTED", "UNRESOLVED"
+    ]
+    notes: str = ""
+
+
+class WhatIfSimulationRequest(BaseModel):
+    observation_id: str
+    scenario_name: str = Field(..., min_length=1, max_length=160)
+    simulation_type: Literal[
+        "noise_sweep",
+        "hub_and_edge_ablation",
+        "sampling_interval_double",
+        "clamp_variable_constant",
+        "single_condition_perturbation",
+    ]
+    parameters: dict[str, Any] = Field(default_factory=dict)
+    seed: int = 42
+
+
+class ConstellationCreateRequest(BaseModel):
+    investigation_id: str | None = None
+    title: str = Field(..., min_length=1, max_length=160)
+    explanation: str = ""
+    members: list[dict[str, str]] = Field(default_factory=list)
+
+
+class MissionActionRequest(BaseModel):
+    status: Literal["accepted", "rejected", "completed"]
+
