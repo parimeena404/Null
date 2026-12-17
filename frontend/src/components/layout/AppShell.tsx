@@ -3,6 +3,7 @@ import { useInvestigation } from '../../context/InvestigationContext';
 import { ContextBar } from './ContextBar';
 import { NavigationRail } from './NavigationRail';
 import { OnboardingTour } from '../onboarding/OnboardingTour';
+import { FloatingObserver } from '../observer/FloatingObserver';
 import { DiscoveryWall } from '../../worlds/DiscoveryWall';
 import { Observatory } from '../../worlds/Observatory';
 import { WorldGraph } from '../../worlds/WorldGraph';
@@ -57,6 +58,7 @@ export const AppShell: React.FC = () => {
         </main>
       </div>
       <OnboardingTour />
+      <FloatingObserver />
     </div>
   );
 };

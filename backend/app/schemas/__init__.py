@@ -201,3 +201,47 @@ class ConstellationCreateRequest(BaseModel):
 class MissionActionRequest(BaseModel):
     status: Literal["accepted", "rejected", "completed"]
 
+
+class TopicCreateRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+    description: str = ""
+
+
+class SourceToggleRequest(BaseModel):
+    enabled: bool | None = None
+    schedule_interval_min: int | None = Field(default=None, ge=0, le=1440)
+
+
+class SourceRefreshRequest(BaseModel):
+    query: str = "complex networks dynamical systems"
+    max_items: int = Field(default=5, ge=1, le=20)
+
+
+class RelevancePreferencesUpdate(BaseModel):
+    active_investigation_id: str | None = None
+    topics: list[str] = Field(default_factory=list)
+    entities: list[str] = Field(default_factory=list)
+    preferred_sources: list[str] = Field(default_factory=list)
+    geographic_focus: list[str] = Field(default_factory=list)
+    weights: dict[str, float] = Field(default_factory=dict)
+
+
+class RelevanceDecisionRequest(BaseModel):
+    decision: Literal["accepted", "rejected", "saved"]
+    add_to_investigation_id: str | None = None
+
+
+class ObserverModeRequest(BaseModel):
+    mode: Literal["PASSIVE", "ASSIST", "WATCH", "RESEARCH"]
+
+
+class ObserverSuggestionDecisionRequest(BaseModel):
+    decision: Literal["accepted", "rejected"]
+    execute_if_accepted: bool = True
+
+
+class ObserverPreferenceUpdate(BaseModel):
+    pref_key: str = Field(..., min_length=1, max_length=80)
+    pref_value: Any
+
+

@@ -156,6 +156,105 @@ export interface WorldEvent {
   country: string | null;
   organization: string | null;
   tags: string[];
+  topics?: string[];
+  source_url?: string;
+  source_kind?: string;
+  publication_time?: string | null;
+  retrieval_time?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  quality_score?: number;
+}
+
+export interface ExternalSourceConfig {
+  id: string;
+  name: string;
+  source_type: string;
+  url: string;
+  license: string;
+  citation: string;
+  connector_type: string;
+  enabled: boolean;
+  rate_limit_rpm: number;
+  attribution: string;
+  schedule_interval_min: number;
+  last_retrieved_at: string | null;
+  last_status: string;
+  last_error: string;
+}
+
+export interface WorldTopic {
+  id: string;
+  name: string;
+  is_custom: number;
+  description: string;
+}
+
+export interface ExtractedClaim {
+  id: string;
+  world_event_id: string;
+  claim_text: string;
+  source_url: string;
+  claim_kind: string;
+  confidence: number;
+}
+
+export interface GlobalPatternCandidate {
+  id: string;
+  pattern_type: string;
+  title: string;
+  description: string;
+  supporting_event_ids: string[];
+  sources: string[];
+  sample_size: number;
+  method: string;
+  uncertainty: Record<string, unknown>;
+  alternative_explanations: string[];
+  validation_status: string;
+}
+
+export interface RelevanceLink {
+  id: string;
+  world_event_id: string;
+  title: string;
+  source_url: string;
+  source_kind: string;
+  occurred_at: string;
+  investigation_id: string | null;
+  score: number;
+  explanation: {
+    weights: Record<string, number>;
+    factors: Record<string, unknown>;
+    reason: string;
+  };
+  user_decision: 'pending' | 'accepted' | 'rejected' | 'saved';
+}
+
+export interface ObserverRuntimeState {
+  id: string;
+  mode: 'PASSIVE' | 'ASSIST' | 'WATCH' | 'RESEARCH';
+  status: string;
+  paused: boolean;
+  monitoring_enabled: boolean;
+  microphone_active: boolean;
+  updated_at?: string;
+}
+
+export interface ObserverSuggestion {
+  id: string;
+  module_name: string;
+  what_noticed: string;
+  supporting_ids: string[];
+  method_used: string;
+  why_matters: string;
+  proposed_action: string;
+  action_payload: Record<string, unknown>;
+  what_could_be_wrong: string;
+  permission_required: string;
+  decision: 'pending' | 'accepted' | 'rejected';
+  executed: boolean;
+  execution_result: Record<string, unknown>;
+  created_at: string;
 }
 
 export interface RelationshipEdge {

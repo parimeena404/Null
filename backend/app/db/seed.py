@@ -55,7 +55,8 @@ def seed_initial_world(db_path: Path | None = None) -> dict[str, Any]:
     with db_transaction(db_path) as conn:
         existing_profiles = conn.execute("SELECT COUNT(*) FROM profiles").fetchone()[0]
         if existing_profiles > 0:
-            return {"seeded": False, "reason": "database already initialized"}
+            _seed_v3_intelligence(conn, now)
+            return {"seeded": False, "reason": "database already initialized; v3 defaults ensured"}
 
         profile_id = "prof_primary"
         project_id = "proj_null_observatory"
@@ -551,5 +552,190 @@ def seed_initial_world(db_path: Path | None = None) -> dict[str, Any]:
             )
 
         generate_research_missions(conn, investigation_id=inv_sample_id)
+        _seed_v3_intelligence(conn, now)
 
         return {"seeded": True, "profile_id": profile_id, "project_id": project_id}
+
+
+DEFAULT_TOPICS = [
+    "Science",
+    "Mathematics",
+    "Physics",
+    "Biology",
+    "Medicine and public health research",
+    "Artificial intelligence",
+    "Computer science",
+    "Robotics",
+    "Space exploration",
+    "Energy",
+    "Climate and environment",
+    "Economics",
+    "Technology",
+    "Infrastructure",
+    "Geography",
+    "History",
+    "Public policy",
+    "Research publications",
+    "Industrial developments",
+]
+
+
+def _seed_v3_intelligence(conn: Any, now: str) -> None:
+    """Idempotently seed v3 topics, public connectors, event provenance, Observer state, and relevance preferences."""
+    # 1. 19 Global Information Categories
+    for idx, topic_name in enumerate(DEFAULT_TOPICS):
+        tid = f"top_{idx + 1:02d}"
+        conn.execute(
+            "INSERT OR IGNORE INTO topics (id, name, is_custom, description, created_at) VALUES (?, ?, 0, ?, ?)",
+            (tid, topic_name, f"Core global knowledge category: {topic_name}", now),
+        )
+
+    # 2. Verified free public information source connectors
+    public_sources = [
+        (
+            "src_arxiv",
+            "arXiv Open Preprint API",
+            "scientific_repository",
+            "https://export.arxiv.org/api/query",
+            "arXiv Non-Exclusive / CC0 Metadata",
+            "Cornell University arXiv API (export.arxiv.org)",
+            "arxiv",
+            1,
+            20,
+            "Thank you to arXiv for use of its open access interoperability.",
+        ),
+        (
+            "src_crossref",
+            "Crossref Public REST API",
+            "bibliographic_index",
+            "https://api.crossref.org/works",
+            "CC0 Public Metadata",
+            "Crossref REST API (api.crossref.org)",
+            "crossref",
+            1,
+            30,
+            "Metadata retrieved from Crossref Public REST API.",
+        ),
+        (
+            "src_openalex",
+            "OpenAlex Scholarly Knowledge Graph",
+            "scholarly_graph",
+            "https://api.openalex.org/works",
+            "CC0",
+            "Priem, J., Piwowar, H., & Orr, R. (2022). OpenAlex.",
+            "openalex",
+            1,
+            30,
+            "OpenAlex CC0 open scholarly catalog.",
+        ),
+        (
+            "src_worldbank",
+            "World Bank Open Data API",
+            "global_statistics",
+            "https://api.worldbank.org/v2/country/all/indicator/EG.USE.ELEC.KH.PC",
+            "CC BY 4.0",
+            "World Bank Open Data (data.worldbank.org)",
+            "worldbank",
+            1,
+            20,
+            "World Bank Open Data (CC BY 4.0).",
+        ),
+        (
+            "src_nasa_rss",
+            "NASA Breaking News Public RSS",
+            "public_rss",
+            "https://www.nasa.gov/rss/dyn/breaking_news.rss",
+            "Public Domain (US Government)",
+            "NASA Public RSS Feed",
+            "rss",
+            1,
+            10,
+            "Courtesy NASA / Public Domain.",
+        ),
+    ]
+    for sid, name, stype, url, lic, cit, ctype, en, rpm, attr in public_sources:
+        conn.execute(
+            """INSERT OR IGNORE INTO external_sources
+               (id, name, source_type, url, license, citation, checksum_sha256, retrieved_at, metadata_json, created_at,
+                connector_type, enabled, rate_limit_rpm, attribution, schedule_interval_min, last_status, last_error)
+               VALUES (?, ?, ?, ?, ?, ?, '', NULL, '{}', ?, ?, ?, ?, ?, 0, 'ready', '')""",
+            (sid, name, stype, url, lic, cit, now, ctype, en, rpm, attr),
+        )
+
+    # 3. Enrich initial world_events with honest coordinates (NULL for non-geographic abstract items) and multi-topic tags
+    enrichments = [
+        ("we_uci_ml", "https://archive.ics.uci.edu/", "primary_source", "1987-01-01", ["Computer science", "Artificial intelligence", "Research publications"], 33.6405, -117.8443, 0.95),
+        ("we_scipy", "https://scipy.org/", "primary_source", "2001-01-01", ["Mathematics", "Computer science", "Technology"], None, None, 0.95),
+        ("we_lorenz_1963", "https://journals.ametsoc.org/view/journals/atsc/20/2/1520-0469_1963_020_0130_dnf_2_0_co_2.xml", "research_abstract", "1963-03-01", ["Mathematics", "Physics", "Climate and environment", "Research publications"], 42.3601, -71.0942, 0.98),
+        ("we_shannon_1948", "https://ieeexplore.ieee.org/document/6773024", "research_abstract", "1948-07-01", ["Mathematics", "Computer science", "Research publications"], 40.6844, -74.4027, 0.98),
+        ("we_ba_network_1999", "https://www.science.org/doi/10.1126/science.286.5439.509", "research_abstract", "1999-10-15", ["Mathematics", "Physics", "Technology", "Research publications"], 41.7056, -86.2353, 0.96),
+        ("we_sqlite", "https://www.sqlite.org/", "primary_source", "2000-08-17", ["Computer science", "Technology", "Infrastructure"], None, None, 0.95),
+    ]
+    for wid, url, skind, pub_t, topics, lat, lon, qual in enrichments:
+        conn.execute(
+            """UPDATE world_events SET
+               source_url = CASE WHEN source_url = '' THEN ? ELSE source_url END,
+               source_kind = ?,
+               publication_time = COALESCE(publication_time, ?),
+               retrieval_time = COALESCE(retrieval_time, ?),
+               topics_json = CASE WHEN topics_json = '[]' THEN ? ELSE topics_json END,
+               latitude = COALESCE(latitude, ?),
+               longitude = COALESCE(longitude, ?),
+               content_hash = CASE WHEN content_hash = '' THEN ? ELSE content_hash END,
+               quality_score = ?
+               WHERE id = ?""",
+            (url, skind, pub_t, now, json.dumps(topics), lat, lon, _sha256(wid + url), qual, wid),
+        )
+
+    # Seed initial extracted claims & entities
+    claims = [
+        ("clm_lorenz_1", "we_lorenz_1963", None, "Deterministic three-variable nonlinear ODEs can produce nonperiodic bounded trajectories sensitive to initial conditions.", "https://journals.ametsoc.org/view/journals/atsc/20/2/1520-0469_1963_020_0130_dnf_2_0_co_2.xml", "research_abstract", 0.98),
+        ("clm_ba_1", "we_ba_network_1999", None, "Growth combined with preferential attachment produces heavy-tailed degree distributions in real networks.", "https://www.science.org/doi/10.1126/science.286.5439.509", "research_abstract", 0.96),
+        ("clm_shannon_1", "we_shannon_1948", None, "Entropy quantifies information uncertainty and bounds lossless compression.", "https://ieeexplore.ieee.org/document/6773024", "research_abstract", 0.98),
+    ]
+    for cid, weid, srcid, text, url, kind, conf in claims:
+        conn.execute(
+            "INSERT OR IGNORE INTO extracted_claims (id, world_event_id, external_source_id, claim_text, source_url, claim_kind, confidence, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (cid, weid, srcid, text, url, kind, conf, now),
+        )
+
+    entities = [
+        ("ent_mit", "MIT", "organization", "USA"),
+        ("ent_uci", "UC Irvine", "organization", "USA"),
+        ("ent_notre_dame", "University of Notre Dame", "organization", "USA"),
+        ("ent_bell_labs", "Bell Labs", "organization", "USA"),
+    ]
+    for eid, name, etype, country in entities:
+        conn.execute(
+            "INSERT OR IGNORE INTO world_entities (id, name, entity_type, country, metadata_json, created_at) VALUES (?, ?, ?, ?, '{}', ?)",
+            (eid, name, etype, country, now),
+        )
+
+    # 4. Observer initial governed state & preferences
+    conn.execute(
+        """INSERT OR IGNORE INTO observer_state (id, mode, status, paused, monitoring_enabled, microphone_active, updated_at)
+           VALUES ('primary', 'ASSIST', 'awaiting_command', 0, 0, 0, ?)""",
+        (now,),
+    )
+    conn.execute(
+        """INSERT OR IGNORE INTO observer_permissions (permission_key, enabled, description, updated_at)
+           VALUES ('can_watch_sources', 0, 'Allow Observer in WATCH mode to monitor approved public sources and active investigations.', ?)""",
+        (now,),
+    )
+    conn.execute(
+        """INSERT OR IGNORE INTO observer_preferences (id, pref_key, pref_value_json, source_type, updated_at)
+           VALUES ('pref_topics', 'followed_topics', ?, 'explicit_user', ?)""",
+        (json.dumps(["Mathematics", "Physics", "Computer science", "Research publications"]), now),
+    )
+    conn.execute(
+        """INSERT OR IGNORE INTO relevance_preferences
+           (id, profile_id, active_investigation_id, topics_json, entities_json, preferred_sources_json, geographic_focus_json, weights_json, updated_at)
+           VALUES ('relpref_primary', 'prof_primary', 'inv_regime_transition', ?, ?, ?, '[]', ?, ?)""",
+        (
+            json.dumps(["Mathematics", "Physics", "Computer science", "Research publications"]),
+            json.dumps(["MIT", "UC Irvine", "University of Notre Dame"]),
+            json.dumps(["src_arxiv", "src_openalex", "src_crossref"]),
+            json.dumps({"topic": 0.35, "entity": 0.2, "investigation": 0.25, "recency": 0.1, "source_quality": 0.1}),
+            now,
+        ),
+    )

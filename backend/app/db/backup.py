@@ -44,6 +44,17 @@ EXPORT_TABLES = [
     "constellation_members",
     "research_missions",
     "async_jobs",
+    "topics",
+    "world_entities",
+    "world_event_entities",
+    "extracted_claims",
+    "source_retrieval_history",
+    "global_pattern_candidates",
+    "relevance_preferences",
+    "relevance_links",
+    "observer_state",
+    "observer_suggestions",
+    "observer_preferences",
 ]
 
 

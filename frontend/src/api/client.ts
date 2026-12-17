@@ -107,24 +107,109 @@ export const api = {
 
   getObserverState: () =>
     request<{
+      state: import('../types/null').ObserverRuntimeState;
       permissions: import('../types/null').ObserverPermission[];
       sessions: Array<{ id: string; title: string; provider: string; messages: Array<{ role: string; content: string; timestamp: string }>; recommendations: Array<Record<string, string>> }>;
+      suggestions: import('../types/null').ObserverSuggestion[];
       audit_log: Array<{ id: string; command: string; permission_key: string; allowed: boolean; created_at: string }>;
+      preferences: Array<{ id: string; pref_key: string; pref_value: unknown; source_type: string; updated_at: string }>;
+      scientific_memory: Record<string, number>;
+      modules: string[];
     }>('/observer/state'),
+  setObserverMode: (mode: 'PASSIVE' | 'ASSIST' | 'WATCH' | 'RESEARCH') =>
+    request<import('../types/null').ObserverRuntimeState>('/observer/mode', {
+      method: 'PUT',
+      body: JSON.stringify({ mode }),
+    }),
+  pauseObserver: () => request<import('../types/null').ObserverRuntimeState>('/observer/pause', { method: 'POST' }),
+  resumeObserver: () => request<import('../types/null').ObserverRuntimeState>('/observer/resume', { method: 'POST' }),
+  runObserverWatch: (observationId?: string | null, investigationId?: string | null) =>
+    request<{ ran: boolean; reason?: string; suggestions: import('../types/null').ObserverSuggestion[] }>(
+      `/observer/watch/run?${new URLSearchParams({
+        ...(observationId ? { observation_id: observationId } : {}),
+        ...(investigationId ? { investigation_id: investigationId } : {}),
+      }).toString()}`,
+      { method: 'POST' }
+    ),
+  invokeObserverModule: (moduleName: string, observationId?: string | null, investigationId?: string | null) =>
+    request<{ diagnostic: Record<string, unknown>; suggestion: import('../types/null').ObserverSuggestion | null }>(
+      `/observer/modules/${encodeURIComponent(moduleName)}?${new URLSearchParams({
+        ...(observationId ? { observation_id: observationId } : {}),
+        ...(investigationId ? { investigation_id: investigationId } : {}),
+      }).toString()}`,
+      { method: 'POST' }
+    ),
+  decideObserverSuggestion: (id: string, decision: 'accepted' | 'rejected', execute = true) =>
+    request<import('../types/null').ObserverSuggestion>(`/observer/suggestions/${id}/decision`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, execute_if_accepted: execute }),
+    }),
+  exportObserverPreferences: () => request<Record<string, unknown>>('/observer/preferences/export'),
+  deleteObserverPreference: (key: string) =>
+    request(`/observer/preferences/${encodeURIComponent(key)}`, { method: 'DELETE' }),
+  upsertObserverPreference: (pref_key: string, pref_value: unknown) =>
+    request('/observer/preferences', { method: 'PUT', body: JSON.stringify({ pref_key, pref_value }) }),
   toggleObserverPermission: (key: string, enabled: boolean) =>
     request(`/observer/permissions/${key}`, { method: 'PUT', body: JSON.stringify({ enabled }) }),
   sendObserverCommand: (body: { command: string; observation_id?: string | null; investigation_id?: string | null }) =>
-    request<{ allowed: boolean; reply: string; recommendations: Array<Record<string, string>>; messages: Array<{ role: string; content: string; timestamp: string }> }>(
-      '/observer/command',
-      { method: 'POST', body: JSON.stringify(body) }
-    ),
+    request<{
+      allowed: boolean;
+      reply: string;
+      recommendations: Array<Record<string, string>>;
+      suggestions?: import('../types/null').ObserverSuggestion[];
+      messages: Array<{ role: string; content: string; timestamp: string }>;
+      state?: import('../types/null').ObserverRuntimeState;
+    }>('/observer/command', { method: 'POST', body: JSON.stringify(body) }),
 
-  getWorldGraph: (entityType = 'all') =>
+  getWorldGraph: (entityType = 'all', topic = 'all', q = '', investigationId?: string | null) =>
     request<{
       world_events: import('../types/null').WorldEvent[];
       observations: Array<{ id: string; title: string; data_type: string; epistemic_stage: string; origin_class: string }>;
       relationships: import('../types/null').RelationshipEdge[];
-    }>(`/world-graph?entity_type=${encodeURIComponent(entityType)}`),
+      topics: import('../types/null').WorldTopic[];
+      sources: import('../types/null').ExternalSourceConfig[];
+      retrieval_history: Array<{ id: string; external_source_id: string; status: string; items_fetched: number; items_new: number; duplicates_skipped: number; error_message: string; retrieved_at: string }>;
+      claims: import('../types/null').ExtractedClaim[];
+      entities: Array<{ id: string; name: string; entity_type: string; country: string | null }>;
+      global_patterns: import('../types/null').GlobalPatternCandidate[];
+      relevance_preferences: Record<string, unknown>;
+      relevance_links: import('../types/null').RelevanceLink[];
+    }>(
+      `/world-graph?${new URLSearchParams({
+        entity_type: entityType,
+        topic,
+        q,
+        ...(investigationId ? { investigation_id: investigationId } : {}),
+      }).toString()}`
+    ),
+  createWorldTopic: (name: string, description = '') =>
+    request<import('../types/null').WorldTopic>('/world-graph/topics', {
+      method: 'POST',
+      body: JSON.stringify({ name, description }),
+    }),
+  updateWorldSource: (sourceId: string, body: { enabled?: boolean; schedule_interval_min?: number }) =>
+    request<import('../types/null').ExternalSourceConfig>(`/world-graph/sources/${sourceId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  refreshWorldSource: (sourceId: string, query = 'complex networks dynamical systems', max_items = 5) =>
+    request<Record<string, unknown>>(`/world-graph/sources/${sourceId}/refresh`, {
+      method: 'POST',
+      body: JSON.stringify({ query, max_items }),
+    }),
+  refreshAllWorldSources: (query = 'complex networks dynamical systems', max_items = 4) =>
+    request<Record<string, unknown>>('/world-graph/sources/refresh-all', {
+      method: 'POST',
+      body: JSON.stringify({ query, max_items }),
+    }),
+  analyzeGlobalPatterns: () => request<Record<string, unknown>>('/world-graph/patterns/analyze', { method: 'POST' }),
+  decideRelevanceLink: (linkId: string, decision: 'accepted' | 'rejected' | 'saved', addToInv?: string | null) =>
+    request<import('../types/null').RelevanceLink>(`/world-graph/relevance/${linkId}/decision`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, add_to_investigation_id: addToInv }),
+    }),
+  updateRelevancePreferences: (body: Record<string, unknown>) =>
+    request('/world-graph/relevance/preferences', { method: 'PUT', body: JSON.stringify(body) }),
   createWorldEvent: (body: Record<string, unknown>) =>
     request<import('../types/null').WorldEvent>('/world-graph/events', { method: 'POST', body: JSON.stringify(body) }),
   createRelationship: (body: Record<string, unknown>) =>
