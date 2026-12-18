@@ -8,7 +8,8 @@ from typing import Any
 
 import networkx as nx
 import numpy as np
-from scipy import stats
+
+from app.engines import _stats as stats
 
 
 def compute_permutation_entropy(values: np.ndarray, order: int = 3, delay: int = 1) -> float:

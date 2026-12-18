@@ -8,8 +8,8 @@ from typing import Any
 
 import networkx as nx
 import numpy as np
-from scipy import stats
 
+from app.engines import _stats as stats
 from app.engines.math_structure import compute_permutation_entropy, extract_1d_series
 
 

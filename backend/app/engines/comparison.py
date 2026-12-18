@@ -7,9 +7,9 @@ from typing import Any
 
 import networkx as nx
 import numpy as np
-from scipy import stats
-from scipy.spatial.distance import jensenshannon
 
+from app.engines import _stats as stats
+from app.engines._stats import jensenshannon_distance as jensenshannon
 from app.engines.math_structure import analyze_1d_structure, analyze_graph_structure, extract_1d_series
 
 COMPARISON_METHODS = [

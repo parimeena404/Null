@@ -14,8 +14,8 @@ from datetime import datetime, timezone
 from typing import Any
 
 import numpy as np
-from scipy import stats
 
+from app.engines import _stats as stats
 from app.engines.math_structure import analyze_1d_structure, compute_permutation_entropy, extract_1d_series
 
 

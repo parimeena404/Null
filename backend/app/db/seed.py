@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-
-from sklearn.datasets import load_iris
 
 from app.config import ARTIFACTS_DIR, SEEDS_DIR, ensure_directories
 from app.db.connection import db_transaction
@@ -34,17 +33,30 @@ def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _write_iris_seed_csv() -> tuple[Path, str, int]:
-    """Export the classic UCI Iris dataset (CC BY 4.0) locally with verified provenance."""
+def _load_iris_seed() -> tuple[Path, str, int, list[float]]:
+    """Load the classic UCI Iris dataset (CC BY 4.0) from bundled CSV or scikit-learn fallback."""
     ensure_directories()
+    csv_path = SEEDS_DIR / "uci_iris_fisher_1936.csv"
+    if csv_path.exists():
+        sepal_lengths: list[float] = []
+        with csv_path.open("r", encoding="utf-8") as fh:
+            for row in csv.DictReader(fh):
+                val = row.get("sepal length (cm)")
+                if val is not None:
+                    sepal_lengths.append(round(float(val), 3))
+        digest = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+        return csv_path, digest, len(sepal_lengths), sepal_lengths
+
+    from sklearn.datasets import load_iris
+
     iris = load_iris(as_frame=True)
     df = iris.frame.copy()
     species_map = {i: name for i, name in enumerate(iris.target_names)}
     df["species"] = df["target"].map(species_map)
-    csv_path = SEEDS_DIR / "uci_iris_fisher_1936.csv"
     df.to_csv(csv_path, index=False)
     digest = hashlib.sha256(csv_path.read_bytes()).hexdigest()
-    return csv_path, digest, len(df)
+    sepal_lengths = [round(float(v), 3) for v in iris.data["sepal length (cm)"]]
+    return csv_path, digest, len(df), sepal_lengths
 
 
 def seed_initial_world(db_path: Path | None = None) -> dict[str, Any]:
@@ -132,7 +144,7 @@ def seed_initial_world(db_path: Path | None = None) -> dict[str, Any]:
             ),
         )
 
-        iris_csv_path, iris_sha, iris_rows = _write_iris_seed_csv()
+        iris_csv_path, iris_sha, iris_rows, sepal_lengths = _load_iris_seed()
         iris_ds_id = "ds_uci_iris"
         conn.execute(
             "INSERT INTO datasets (id, project_id, external_source_id, name, description, origin_class, format, license, provenance_json, artifact_path, checksum_sha256, row_count, column_count, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -156,8 +168,6 @@ def seed_initial_world(db_path: Path | None = None) -> dict[str, Any]:
         )
 
         # Seed real-world observation extracted from Iris sepal length series
-        iris_data = load_iris()
-        sepal_lengths = [round(float(v), 3) for v in iris_data.data[:, 0]]
         iris_payload = json.dumps({"values": sepal_lengths, "feature": "sepal length (cm)", "sample_count": len(sepal_lengths)})
         obs_iris_id = "obs_iris_sepal"
         conn.execute(
